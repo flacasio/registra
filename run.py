@@ -9,6 +9,7 @@ Exemplos:
 
 import argparse
 import importlib
+import sys
 import traceback
 from pathlib import Path
 
@@ -65,12 +66,15 @@ def selecionar_modulos(nome):
     if not nome:
         return modulos
 
-    if nome not in modulos:
-        error(f"Modulo nao encontrado: {nome}")
+    nomes = nome if isinstance(nome, list) else [nome]
+    invalidos = [item for item in nomes if item not in modulos]
+
+    if invalidos:
+        error(f"Modulo nao encontrado: {', '.join(invalidos)}")
         info("Use python run.py --list para ver os nomes disponiveis.")
         return []
 
-    return [nome]
+    return nomes
 
 
 def parse_args():
@@ -79,8 +83,8 @@ def parse_args():
     )
     parser.add_argument(
         "modulo",
-        nargs="?",
-        help="Nome de um modulo em sources. Exemplo: lastfm_recent",
+        nargs="*",
+        help="Um ou mais modulos em sources. Exemplo: lastfm_recent serializd",
     )
     parser.add_argument(
         "--list",
@@ -110,11 +114,11 @@ def main():
 
         return
 
-    escolhidos = selecionar_modulos(args.modulo)
+    escolhidos = selecionar_modulos(args.modulo or None)
 
     if not escolhidos:
         warning("Nada para executar.")
-        return
+        sys.exit(2)
 
     info(f"{len(escolhidos)} modulo(s) selecionado(s).")
     blank()
@@ -140,6 +144,9 @@ def main():
     print(f"Sucesso : {sucessos}")
     print(f"Falhas  : {falhas}")
     print(f"Total   : {len(escolhidos)}")
+
+    if falhas:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

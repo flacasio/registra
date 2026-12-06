@@ -58,21 +58,26 @@ def _parse_activity(atividade):
 
 
 def parse_all(soup):
-    perfil = soup.find("div", id="perfillastcheckins")
+    perfil = (
+        soup.find(id="perfillastcheckins")
+        or soup.find(id=re.compile(r"last.*check|check.*last", re.I))
+        or soup.find(class_=re.compile(r"last.*check|check.*last", re.I))
+    )
 
-    if perfil is None:
-        raise RuntimeError("Bloco 'perfillastcheckins' nao encontrado.")
+    # O Banco de Series muda periodicamente o contêiner do perfil. Como cada
+    # atividade ainda possui um link serieid, esse é um fallback conservador.
+    candidatos = perfil.find_all("small") if perfil else soup.find_all("small")
 
     atividades = []
 
-    for item in perfil.find_all("small"):
+    for item in candidatos:
+        if not item.find("a", href=re.compile(r"serieid=\d+")):
+            continue
+
         activity = _parse_activity(item)
 
         if activity:
             atividades.append(activity)
-
-    if not atividades:
-        raise RuntimeError("Atividade nao encontrada.")
 
     return atividades
 

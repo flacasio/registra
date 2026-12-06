@@ -15,6 +15,9 @@ Os parsers, templates e sources
 não devem conhecer URLs da Steam.
 """
 
+import random
+import time
+
 import requests
 
 from config import (
@@ -405,26 +408,48 @@ def wishlist_json():
 COMMUNITY_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 "
-        "(Windows NT 10.0; Win64; x64)"
-    )
+        "(Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/137.0 Safari/537.36"
+    ),
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 
+def _community_base():
+    if STEAM_USER.isdigit():
+        return f"https://steamcommunity.com/profiles/{STEAM_USER}"
+    return f"https://steamcommunity.com/id/{STEAM_USER}"
+
+
+def _community_get(path):
+    url = f"{_community_base()}/{path.lstrip('/')}"
+    last_response = None
+
+    for attempt in range(1, 4):
+        response = requests.get(
+            url,
+            timeout=30,
+            headers=COMMUNITY_HEADERS,
+        )
+        last_response = response
+
+        if response.status_code != 429:
+            response.raise_for_status()
+            return response
+
+        retry_after = response.headers.get("Retry-After", "").strip()
+        try:
+            wait = float(retry_after)
+        except ValueError:
+            wait = attempt * 10
+        time.sleep(min(60, wait) + random.uniform(1, 3))
+
+    last_response.raise_for_status()
+
+
 def community_page(path):
-
-    response = requests.get(
-
-        f"https://steamcommunity.com/id/{STEAM_USER}/{path}",
-
-        timeout=30,
-
-        headers=COMMUNITY_HEADERS
-
-    )
-
-    response.raise_for_status()
-
-    return response.text
+    return _community_get(path).text
 
 
 def games_all():
@@ -461,27 +486,7 @@ def friends():
 # ==========================================================
 
 def reviews():
-
-    response = requests.get(
-
-        f"https://steamcommunity.com/id/{STEAM_USER}/recommended",
-
-        timeout=30,
-
-        headers={
-
-            "User-Agent": (
-                "Mozilla/5.0 "
-                "(Windows NT 10.0; Win64; x64)"
-            )
-
-        }
-
-    )
-
-    response.raise_for_status()
-
-    return response.text
+    return _community_get("recommended/").text
 
 
 # ==========================================================

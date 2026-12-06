@@ -6,7 +6,7 @@ import json
 
 from config import AOTY_USER
 
-from core.aoty import AotyRateLimitedError, profile
+from core.aoty import profile
 from core.cache import cache_current, cache_diff, cache_save
 from core.console import header, info, success, warning
 from core.telegram import send
@@ -67,11 +67,7 @@ def run():
 
     info("Baixando perfil...")
 
-    try:
-        html = profile()
-    except AotyRateLimitedError:
-        warning("AOTY limitou as requisicoes. Vou tentar de novo depois.")
-        return
+    html = profile()
 
     info("Interpretando avaliações...")
 
