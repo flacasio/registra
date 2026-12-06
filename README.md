@@ -84,7 +84,7 @@ A wishlist da Steam roda em ritmo mais lento porque a página costuma bloquear c
 O módulo de seguindo do Goodreads também salva a base inicial e depois notifica apenas novos perfis.
 O módulo de seguidores do AOTY segue a mesma regra: base inicial primeiro, novos seguidores depois.
 
-O módulo `aoty_compare` salva uma base de todas as notas na primeira execução. Depois verifica blocos de páginas para detectar notas alteradas. Ajuste `AOTY_COMPARE_MAX_PAGES` e `AOTY_COMPARE_PAGES_PER_RUN` no `.env` para controlar volume e velocidade da varredura.
+O módulo `aoty_compare` salva uma base de todas as notas na primeira execução. Depois verifica blocos de páginas para detectar notas alteradas. Ajuste `AOTY_COMPARE_MAX_PAGES` e `AOTY_COMPARE_PAGES_PER_RUN` no `.env` para controlar volume e velocidade da varredura. 
 
 Para evitar bloqueio do AOTY, a base inicial também é montada em blocos pequenos e `AOTY_REQUEST_DELAY_SECONDS` define uma pausa entre requisições.
 
