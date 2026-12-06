@@ -6,7 +6,7 @@ import os
 
 from config import AOTY_USER
 
-from core.aoty import AotyRateLimitedError, incoming_list
+from core.aoty import incoming_list
 from core.console import header, info, success, warning
 from core.list_notifier import notify_new_items
 from core.telegram import send
@@ -69,11 +69,7 @@ def run():
 
     info("Baixando lista de lancamentos...")
 
-    try:
-        html = incoming_list()
-    except AotyRateLimitedError:
-        warning("AOTY limitou as requisicoes. Vou tentar de novo depois.")
-        return
+    html = incoming_list()
 
     info("Interpretando lista...")
 

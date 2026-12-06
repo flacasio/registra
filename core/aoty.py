@@ -17,7 +17,13 @@ HEADERS = {
         "Chrome/126.0.0.0 Safari/537.36"
     ),
     "Referer": "https://www.albumoftheyear.org/",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,pt-BR;q=0.8",
+    "Cache-Control": "no-cache",
 }
+
+SESSION = requests.Session()
+SESSION.headers.update(HEADERS)
 
 
 class AotyRateLimitedError(RuntimeError):
@@ -27,18 +33,28 @@ class AotyRateLimitedError(RuntimeError):
 def _get(url):
     time.sleep(max(0, AOTY_REQUEST_DELAY_SECONDS))
 
-    response = requests.get(
-        url,
-        headers=HEADERS,
-        timeout=30,
+    last_status = None
+
+    for attempt in range(1, 4):
+        response = SESSION.get(url, timeout=30)
+        last_status = response.status_code
+
+        if response.status_code not in {403, 429, 500, 502, 503, 504}:
+            response.raise_for_status()
+            return response.text
+
+        retry_after = response.headers.get("Retry-After", "").strip()
+        try:
+            wait = float(retry_after)
+        except ValueError:
+            wait = attempt * 10
+
+        if attempt < 3:
+            time.sleep(min(60, wait))
+
+    raise AotyRateLimitedError(
+        f"AOTY bloqueou temporariamente a consulta (HTTP {last_status})."
     )
-
-    if response.status_code == 429:
-        raise AotyRateLimitedError("AOTY limitou as requisicoes.")
-
-    response.raise_for_status()
-
-    return response.text
 
 
 def profile():

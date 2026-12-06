@@ -88,7 +88,7 @@ jobs:
 
       - name: Definir escopo do cache
         run: |
-          if [ "${{ github.event.schedule }}" = "3/10 * * * *" ]; then
+          if [ "${{ github.event.schedule }}" = "3/10 * * * *" ] || [ "${{ github.event.schedule }}" = "3/5 * * * *" ]; then
             scope="rapido"
           elif [ "${{ github.event.schedule }}" = "23 */6 * * *" ]; then
             scope="pesado"
@@ -128,38 +128,20 @@ jobs:
         run: python run.py aoty_incoming
 
       - name: Rodar modulo rapido
-        if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '3/10 * * * *'
+        if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '3/10 * * * *' || github.event.schedule == '3/5 * * * *'
         run: python run.py lastfm_recent
 
       - name: Rodar modulos normais
         if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '13,43 * * * *'
-        run: |
-          python run.py aoty_feed
-          python run.py aoty_followers
-          python run.py aoty_incoming
-          python run.py backloggd
-          python run.py bds
-          python run.py futez
-          python run.py goodreads
-          python run.py goodreads_following
-          python run.py lastfm_comments
-          python run.py lastfm_loved
-          python run.py letterboxd
-          python run.py letterboxd_watchlist
-          python run.py serializd
-          python run.py steam_achievements
-          python run.py steam_awards
-          python run.py steam_badges
-          python run.py steam_comments
-          python run.py steam_friends
-          python run.py steam_new
-          python run.py steam_perfect
-          python run.py steam_recent
-          python run.py steam_reviews
-          python run.py steam_screenshots
+        run: >-
+          python run.py
+          aoty_feed aoty_followers aoty_incoming
+          backloggd bds futez goodreads goodreads_following
+          lastfm_comments lastfm_loved letterboxd letterboxd_watchlist
+          serializd steam_achievements steam_awards steam_badges
+          steam_comments steam_friends steam_new steam_perfect
+          steam_recent steam_reviews steam_screenshots
 
       - name: Rodar modulo pesado
         if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '23 */6 * * *'
-        run: |
-          python run.py aoty_compare
-          python run.py steam_wishlist
+        run: python run.py aoty_compare steam_wishlist

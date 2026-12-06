@@ -10,6 +10,7 @@ Centralizar todos os downloads realizados pelo Rezistro.
 """
 
 from pathlib import Path
+import random
 import time
 
 import requests
@@ -49,7 +50,12 @@ def _request(method, url, headers=None, retries=DEFAULT_RETRIES, **kwargs):
                 resposta.status_code in RETRY_STATUS_CODES
                 and attempt < retries
             ):
-                time.sleep(attempt * 5)
+                retry_after = resposta.headers.get("Retry-After", "").strip()
+                try:
+                    espera = float(retry_after)
+                except ValueError:
+                    espera = attempt * 5
+                time.sleep(min(60, espera) + random.uniform(0.5, 2.0))
                 continue
 
             resposta.raise_for_status()
@@ -61,7 +67,7 @@ def _request(method, url, headers=None, retries=DEFAULT_RETRIES, **kwargs):
             if attempt >= retries:
                 raise
 
-            time.sleep(attempt * 5)
+            time.sleep(attempt * 5 + random.uniform(0.5, 2.0))
 
     raise last_error
 

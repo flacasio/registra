@@ -11,7 +11,7 @@ from config import (
     AOTY_USER,
 )
 
-from core.aoty import AotyRateLimitedError, ratings_page
+from core.aoty import ratings_page
 from core.cache import CACHE_DIR
 from core.console import header, info, success, warning
 from core.telegram import send
@@ -150,30 +150,26 @@ def run():
 
     state = _load_state()
 
-    try:
-        if not state["initialized"]:
-            total_before = len(state["ratings"])
-            count, done = _initial_scan_step(state)
-            total_after = total_before + count
+    if not state["initialized"]:
+        total_before = len(state["ratings"])
+        count, done = _initial_scan_step(state)
+        total_after = total_before + count
 
-            if done:
-                warning(
-                    f"Base inicial concluida com {len(state['ratings'])} nota(s). "
-                    "Mudancas futuras serao notificadas."
-                )
-            else:
-                warning(
-                    f"Base inicial em andamento: {total_after} nota(s) salvas. "
-                    "Continuo na proxima execucao."
-                )
+        if done:
+            warning(
+                f"Base inicial concluida com {len(state['ratings'])} nota(s). "
+                "Mudancas futuras serao notificadas."
+            )
+        else:
+            warning(
+                f"Base inicial em andamento: {total_after} nota(s) salvas. "
+                "Continuo na proxima execucao."
+            )
 
-            return
-
-        pages = list(_page_window(state["next_page"]))
-        current = _scan_pages(pages)
-    except AotyRateLimitedError:
-        warning("AOTY limitou as requisicoes. Vou tentar de novo na proxima execucao.")
         return
+
+    pages = list(_page_window(state["next_page"]))
+    current = _scan_pages(pages)
 
     if not current:
         state["next_page"] = 1

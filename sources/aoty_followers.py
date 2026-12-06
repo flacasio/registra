@@ -4,7 +4,7 @@ Monitor de novos seguidores no AOTY.
 
 from config import AOTY_USER
 
-from core.aoty import AotyRateLimitedError, followers
+from core.aoty import followers
 from core.console import header, info, warning
 from core.list_notifier import notify_new_items
 
@@ -24,11 +24,7 @@ def run():
 
     info("Baixando seguidores...")
 
-    try:
-        html = followers()
-    except AotyRateLimitedError:
-        warning("AOTY limitou as requisicoes. Vou tentar de novo depois.")
-        return
+    html = followers()
 
     info("Interpretando seguidores...")
 

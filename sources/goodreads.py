@@ -3,6 +3,7 @@ Monitor do Goodreads.
 """
 
 import os
+import requests
 
 from bs4 import BeautifulSoup
 from urllib.parse import urlencode
@@ -43,7 +44,15 @@ def _cache_module(tipo):
 
 
 def _download_activities(shelf, tipo):
-    xml = download_text(_rss_url(shelf))
+    try:
+        xml = download_text(_rss_url(shelf))
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code in {404, 410}:
+            raise RuntimeError(
+                "O Goodreads retirou este feed RSS publico. "
+                "O modulo precisa de uma nova fonte de dados."
+            ) from exc
+        raise
     soup = BeautifulSoup(xml, "xml")
     return parse_rss_items(soup, tipo)
 
