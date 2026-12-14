@@ -78,8 +78,10 @@ def _scan_pages(pages):
         ratings = parse(html)
 
         if not ratings:
-            warning(f"Nenhuma nota encontrada na pagina {page}.")
-            break
+            raise RuntimeError(
+                f"AOTY não retornou notas na página {page}; "
+                "fonte tratada como degradada e estado anterior preservado."
+            )
 
         for item in ratings:
             found[item["id"]] = item
@@ -92,10 +94,9 @@ def _initial_scan_step(state):
     found = _scan_pages(pages)
 
     if not found:
-        state["next_page"] = 1
-        state["initialized"] = True
-        _save_state(state)
-        return 0, True
+        raise RuntimeError(
+            "AOTY não forneceu dados para a base inicial; estado não será avançado."
+        )
 
     state["ratings"].update(found)
 
@@ -172,10 +173,9 @@ def run():
     current = _scan_pages(pages)
 
     if not current:
-        state["next_page"] = 1
-        _save_state(state)
-        warning("Nenhuma nota encontrada neste bloco.")
-        return
+        raise RuntimeError(
+            "AOTY não forneceu dados neste bloco; estado anterior preservado."
+        )
 
     changed = _changed_items(state["ratings"], current)
 
