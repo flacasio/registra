@@ -103,10 +103,11 @@ jobs:
           echo "Cache usado nesta rodada: cache/$scope"
 
       - name: Restaurar cache do Registra!
-        uses: actions/cache@v4
+        id: registra-cache
+        uses: actions/cache/restore@v4
         with:
           path: cache/${{ env.CACHE_SCOPE }}
-          key: rezistro-cache-${{ env.CACHE_SCOPE }}-${{ github.run_id }}
+          key: rezistro-cache-${{ env.CACHE_SCOPE }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             rezistro-cache-${{ env.CACHE_SCOPE }}-
 
@@ -165,3 +166,13 @@ jobs:
         with:
           path: cache/steam-awards/seen.json
           key: ${{ steps.steam-awards-state.outputs.cache-primary-key }}
+
+      - name: Salvar cache do Registra!
+        # Persiste o estado válido produzido pelos módulos mesmo quando outra fonte falha.
+        # Falha de AOTY/Steam/Goodreads continua deixando o job vermelho, mas não
+        # faz os módulos já concluídos esquecerem o que processaram.
+        if: ${{ !cancelled() && steps.registra-cache.outcome == 'success' && hashFiles(format('cache/{0}/**', env.CACHE_SCOPE)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: cache/${{ env.CACHE_SCOPE }}
+          key: ${{ steps.registra-cache.outputs.cache-primary-key }}

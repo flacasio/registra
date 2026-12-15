@@ -356,49 +356,64 @@ def wishlist_json():
     urls = [
         f"https://store.steampowered.com/wishlist/id/{STEAM_USER}/wishlistdata/",
     ]
+    resolution_error = None
 
     try:
         steamid = resolve_steamid()
         urls.append(
             f"https://store.steampowered.com/wishlist/profiles/{steamid}/wishlistdata/"
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        resolution_error = exc
 
-    last_error = None
-    empty_payload = None
+    errors = []
+    valid_payloads = []
 
     for url in urls:
-        response = requests.get(
-            url,
-            timeout=30,
-            headers=STORE_HEADERS
-        )
-
         try:
+            response = requests.get(
+                url,
+                timeout=30,
+                headers=STORE_HEADERS
+            )
             response.raise_for_status()
             data = response.json()
+
+            if not isinstance(data, dict):
+                raise ValueError("Wishlist retornou JSON em formato inesperado.")
+
+            valid_payloads.append(data)
+
+            if data:
+                return data
+
         except (requests.RequestException, ValueError) as exc:
-            last_error = exc
-            continue
+            errors.append(exc)
 
-        # A Steam pode responder {} no endpoint de vanity mesmo quando
-        # o endpoint por SteamID64 contém a wishlist completa.
-        if data:
-            return data
+    # Um {} isolado nao prova wishlist vazia quando a rota alternativa
+    # nao pode ser consultada. So aceitamos vazio quando todas as rotas
+    # disponiveis responderam JSON valido e a identidade foi resolvida.
+    if (
+        len(valid_payloads) == len(urls)
+        and valid_payloads
+        and not errors
+        and resolution_error is None
+    ):
+        return {}
 
-        empty_payload = data
+    details = []
 
-    # Se todos os endpoints responderem JSON vazio, preserva a possibilidade
-    # de a wishlist estar realmente vazia. Erros só vencem quando nenhum
-    # endpoint retornou sequer um JSON válido.
-    if empty_payload is not None:
-        return empty_payload
+    if resolution_error is not None:
+        details.append(f"SteamID: {resolution_error}")
 
-    if last_error:
-        raise last_error
+    details.extend(str(exc) for exc in errors)
+    suffix = f" ({'; '.join(details)})" if details else ""
 
-    raise RuntimeError("Wishlist da Steam não retornou dados.")
+    raise RuntimeError(
+        "Wishlist da Steam degradada: "
+        "nao foi possivel confirmar um resultado vazio"
+        + suffix
+    )
 
 
 # ==========================================================
