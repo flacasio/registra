@@ -47,7 +47,7 @@ on:
     - cron: "23 */6 * * *"
 
 concurrency:
-  # O escopo normal e os disparos manuais compartilham o estado dos premios.
+  # O escopo normal e os disparos manuais compartilham os estados dos monitores.
   group: rezistro-${{ github.event.schedule == '23 */6 * * *' && 'pesado' || (github.event.schedule == '3/10 * * * *' || github.event.schedule == '3/5 * * * *') && 'rapido' || 'normal' }}
   cancel-in-progress: false
 
@@ -75,6 +75,7 @@ jobs:
       AOTY_COMPARE_PAGES_PER_RUN: ${{ secrets.AOTY_COMPARE_PAGES_PER_RUN }}
       AOTY_REQUEST_DELAY_SECONDS: ${{ secrets.AOTY_REQUEST_DELAY_SECONDS }}
       AOTY_INCOMING_LIST_PATH: ${{ secrets.AOTY_INCOMING_LIST_PATH }}
+      REZISTRO_SERIALIZD_STATE: cache/serializd/seen.json
       SERIALIZD_USER: ${{ secrets.SERIALIZD_USER }}
       FUTEZ_USER_ID: ${{ secrets.FUTEZ_USER_ID }}
       FUTEZ_PROFILE_URL: ${{ secrets.FUTEZ_PROFILE_URL }}
@@ -119,6 +120,16 @@ jobs:
           key: rezistro-steam-awards-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             rezistro-steam-awards-v1-
+
+      - name: Restaurar estado do Serializd
+        id: serializd-state
+        if: github.event.schedule == '13,43 * * * *' || (github.event_name == 'workflow_dispatch' && (inputs.modulo == 'all' || inputs.modulo == 'serializd'))
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/serializd/seen.json
+          key: rezistro-serializd-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rezistro-serializd-v1-
 
       - name: Instalar dependencias
         run: pip install -r requirements.txt
@@ -165,3 +176,11 @@ jobs:
         with:
           path: cache/steam-awards/seen.json
           key: ${{ steps.steam-awards-state.outputs.cache-primary-key }}
+
+      - name: Salvar estado do Serializd
+        # O arquivo contem apenas a base inicial e os avisos confirmados.
+        if: ${{ !cancelled() && steps.serializd-state.outcome == 'success' && hashFiles('cache/serializd/seen.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: cache/serializd/seen.json
+          key: ${{ steps.serializd-state.outputs.cache-primary-key }}
