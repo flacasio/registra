@@ -5,7 +5,7 @@ Monitor de amizades da Steam.
 from config import STEAM_USER
 
 from core.console import header, info, warning
-from core.list_notifier import notify_new_items
+from core.confirmed_notifications import notify_confirmed_items
 from core.steam import friends
 
 from parsers.steam_friends import parse
@@ -30,7 +30,7 @@ def run():
 
     activities = parse(html)
 
-    notify_new_items(
+    notify_confirmed_items(
         MODULE,
         activities,
         make_card,

@@ -2,10 +2,9 @@
 Monitor de musicas favoritadas no Last.fm.
 """
 
-from core.cache import cache_diff
-from core.console import header, info, success, warning
+from core.confirmed_notifications import notify_confirmed_items
+from core.console import header, info, warning
 from core.lastfm import loved_tracks
-from core.telegram import send
 
 from parsers.lastfm_loved import parse
 from templates.lastfm_loved import make_card
@@ -28,26 +27,4 @@ def run():
     info("Interpretando atividades...")
 
     activities = [parse(track) for track in tracks]
-    ids = [activity["id"] for activity in activities]
-    novos = set(cache_diff(MODULE, ids))
-
-    if not novos:
-        warning("Nenhuma novidade.")
-        return
-
-    enviados = 0
-
-    for activity in reversed(activities):
-        if activity["id"] not in novos:
-            continue
-
-        info("Montando card...")
-
-        card = make_card(activity)
-
-        info("Enviando Telegram...")
-
-        send(card)
-        enviados += 1
-
-    success(f"{enviados} card(s) enviado(s).")
+    notify_confirmed_items(MODULE, activities, make_card, "Nenhuma musica favoritada.")
