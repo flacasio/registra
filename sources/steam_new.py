@@ -5,7 +5,7 @@ Monitor de novos jogos na biblioteca da Steam.
 from config import STEAM_USER
 
 from core.console import header, info, warning
-from core.list_notifier import notify_new_items
+from core.confirmed_notifications import notify_confirmed_items
 from core.steam import games_all, owned_games
 
 from parsers.steam_games import parse, parse_owned
@@ -51,7 +51,7 @@ def run():
             warning(f"Pagina: {page_error}")
             return
 
-    notify_new_items(
+    notify_confirmed_items(
         MODULE,
         activities,
         make_card,
