@@ -2,10 +2,9 @@
 Monitor de reviews da Steam.
 """
 
-from core.cache import cache_diff
-from core.console import header, info, success, warning
+from core.confirmed_notifications import notify_confirmed_items
+from core.console import header, info
 from core.steam import game_details, reviews
-from core.telegram import send
 
 from parsers.steam_reviews import parse_all
 from templates.steam_reviews import make_card
@@ -25,38 +24,9 @@ def run():
 
     activities = parse_all(html)
 
-    if not activities:
-        warning("Usuario ainda nao possui reviews.")
-        success(f"{MODULE} finalizado.")
-        return
-
-    ids = [activity["id"] for activity in activities]
-    novos = set(cache_diff(MODULE, ids))
-
-    if not novos:
-        warning("Nenhuma review nova.")
-        success(f"{MODULE} finalizado.")
-        return
-
-    enviados = 0
-
-    for activity in reversed(activities):
-        if activity["id"] not in novos:
-            continue
-
+    def make_enriched_card(activity):
         info("Obtendo detalhes do jogo...")
-
         game = game_details(activity["appid"])
-        activity["game"] = game["name"]
+        return make_card({**activity, "game": game["name"]})
 
-        info("Montando card...")
-
-        card = make_card(activity)
-
-        info("Enviando Telegram...")
-
-        send(card)
-        enviados += 1
-
-    success(f"{enviados} card(s) enviado(s).")
-    success(f"{MODULE} finalizado.")
+    notify_confirmed_items(MODULE, activities, make_enriched_card, "Usuario ainda nao possui reviews.")

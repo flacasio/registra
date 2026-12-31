@@ -55,6 +55,7 @@ jobs:
   run:
     runs-on: ubuntu-latest
     env:
+      REZISTRO_CONFIRMED_NOTIFICATIONS_DIR: cache/confirmed-notifications
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       CHAT_ID: ${{ secrets.CHAT_ID }}
       DISPLAY_NAME: ${{ secrets.DISPLAY_NAME }}
@@ -120,6 +121,16 @@ jobs:
           restore-keys: |
             rezistro-steam-awards-v1-
 
+      - name: Restaurar estado dos avisos confirmados
+        id: confirmed-notifications
+        if: github.event.schedule == '13,43 * * * *' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","lastfm_loved","serializd","steam_badges","steam_comments","steam_friends","steam_new","steam_perfect","steam_recent","steam_reviews","steam_screenshots"]'), inputs.modulo))
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/confirmed-notifications
+          key: rezistro-confirmed-notifications-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            rezistro-confirmed-notifications-v1-
+
       - name: Instalar dependencias
         run: pip install -r requirements.txt
 
@@ -165,3 +176,10 @@ jobs:
         with:
           path: cache/steam-awards/seen.json
           key: ${{ steps.steam-awards-state.outputs.cache-primary-key }}
+
+      - name: Salvar estado dos avisos confirmados
+        if: ${{ !cancelled() && steps.confirmed-notifications.outcome == 'success' && hashFiles('cache/confirmed-notifications/*.json') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: cache/confirmed-notifications
+          key: ${{ steps.confirmed-notifications.outputs.cache-primary-key }}
