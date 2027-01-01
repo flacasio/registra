@@ -9,6 +9,7 @@ Exemplos:
 
 import argparse
 import importlib
+import os
 import sys
 import traceback
 from pathlib import Path
@@ -22,6 +23,9 @@ from core.console import (
     success,
     warning,
 )
+
+
+from core.source_health import SourceDegraded
 
 
 SOURCES_DIR = Path("sources")
@@ -48,16 +52,20 @@ def executar(nome):
 
         if not hasattr(modulo, "run"):
             warning(f"{nome} nao possui funcao run().")
-            return False
+            return "falha", "Modulo sem funcao run().", None
 
         modulo.run()
-        return True
+        return "concluido", "", None
+
+    except SourceDegraded as exc:
+        warning(f"{nome} degradado: {exc}")
+        return "degradado", str(exc), exc.group
 
     except Exception:
         error(f"Falha em '{nome}'")
         print()
         traceback.print_exc()
-        return False
+        return "falha", "Erro inesperado; consulte o log.", None
 
 
 def selecionar_modulos(nome):
@@ -92,6 +100,12 @@ def parse_args():
         help="Mostra os modulos disponiveis e sai.",
     )
 
+    parser.add_argument(
+        "--allow-degraded",
+        action="store_true",
+        help="Permite fontes externas conhecidas como degradadas sem ocultar falhas internas.",
+    )
+
     return parser.parse_args()
 
 
@@ -123,29 +137,55 @@ def main():
     info(f"{len(escolhidos)} modulo(s) selecionado(s).")
     blank()
 
-    sucessos = 0
-    falhas = 0
+    resultados = []
+    grupos_bloqueados = {}
 
     for nome in escolhidos:
         separator()
         info(f"Executando: {nome}")
 
-        if executar(nome):
-            success(f"{nome} finalizado.")
-            sucessos += 1
+        grupo = "aoty" if nome.startswith("aoty_") else None
+        if grupo and grupo in grupos_bloqueados:
+            estado, detalhe = "degradado", grupos_bloqueados[grupo]
+            warning(f"{nome} degradado: consulta suspensa nesta rodada; {detalhe}")
         else:
-            falhas += 1
+            estado, detalhe, grupo_bloqueado = executar(nome)
+            if grupo_bloqueado:
+                grupos_bloqueados[grupo_bloqueado] = detalhe
+            if estado == "concluido":
+                success(f"{nome} finalizado.")
+
+        resultados.append((nome, estado, detalhe))
 
         blank()
 
     separator()
     print()
     print("Resumo")
-    print(f"Sucesso : {sucessos}")
+    sucessos = sum(estado == "concluido" for _, estado, _ in resultados)
+    degradados = sum(estado == "degradado" for _, estado, _ in resultados)
+    falhas = sum(estado == "falha" for _, estado, _ in resultados)
+    print(f"Concluidos: {sucessos}")
+    print(f"Degradados: {degradados}")
     print(f"Falhas  : {falhas}")
-    print(f"Total   : {len(escolhidos)}")
+    print(f"Total     : {len(escolhidos)}")
+    for nome, estado, detalhe in resultados:
+        print(f"{nome}: {estado}" + (f" - {detalhe}" if detalhe else ""))
 
-    if falhas:
+    # Resumo visivel mesmo quando o job termina sem falha interna.
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write("### Saude dos modulos do Registra!\n\n")
+            file.write("Concluido significa que o modulo retornou sem excecao; "
+                       "nao comprova que uma fonte tenha dados.\n\n")
+            file.write("| Modulo | Estado | Detalhe |\n|---|---|---|\n")
+            for nome, estado, detalhe in resultados:
+                detalhe = detalhe.replace("|", "/").replace("\n", " ")
+                file.write(f"| {nome} | {estado} | {detalhe} |\n")
+            file.write("\n")
+
+    if falhas or (degradados and not args.allow_degraded):
         sys.exit(1)
 
 

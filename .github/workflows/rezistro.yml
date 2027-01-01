@@ -157,7 +157,7 @@ jobs:
       - name: Rodar modulos normais
         if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '13,43 * * * *'
         run: >-
-          python run.py
+          python run.py ${{ github.event_name == 'schedule' && '--allow-degraded' || '' }}
           aoty_feed aoty_followers aoty_incoming
           backloggd bds futez goodreads goodreads_following
           lastfm_comments lastfm_loved letterboxd letterboxd_watchlist
@@ -167,7 +167,7 @@ jobs:
 
       - name: Rodar modulo pesado
         if: (github.event_name == 'workflow_dispatch' && inputs.modulo == 'all') || github.event.schedule == '23 */6 * * *'
-        run: python run.py aoty_compare steam_wishlist
+        run: python run.py ${{ github.event_name == 'schedule' && '--allow-degraded' || '' }} aoty_compare steam_wishlist
 
       - name: Salvar estado dos premios Steam
         # Este arquivo so contem a base inicial e os premios confirmados pelo Telegram.

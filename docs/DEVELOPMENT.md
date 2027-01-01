@@ -68,6 +68,36 @@ Evite usar apenas horário de execução, pois isso recria o mesmo evento em cad
 - evitar repetição agressiva de requisições;
 - registrar plataforma e etapa quando ocorrer uma falha.
 
+### Indisponibilidades externas conhecidas
+
+O runner diferencia módulos concluídos, degradados e com falhas inesperadas.
+Uma exceção `SourceDegraded` só deve nascer na fronteira da consulta, quando
+há evidência específica de indisponibilidade externa (não em parsers,
+configuração, gravação de estado ou envio de Telegram). O resumo nos logs e
+na página da execução do Actions identifica os módulos degradados; um módulo
+concluído não comprova que a coleta tinha dados.
+
+Os jobs normal e pesado **agendados** usam `--allow-degraded`: a degradação
+conhecida, sozinha, não gera falha do job. Qualquer exceção inesperada ainda
+gera saída não zero. Execuções manuais continuam estritas. Não usar
+`continue-on-error` para esconder falhas. Os cacheados confirmados da Steam
+Awards e do PR #6 continuam independentes; o cache geral mantém a política
+de salvar somente no sucesso do job.
+
+- AOTY: 403/429 interrompem consultas ao grupo até a próxima janela;
+  uma pausa de pelo menos seis horas (ou maior, conforme Retry-After) fica
+  no cache geral de saúde do respectivo escopo normal/pesado. Se a gravação
+  desse cache falhar, a janela não é garantida em processos futuros; dentro
+  de uma rodada não se insiste na recusa. 5xx têm retentativa limitada.
+- Goodreads Books: 404/410 no RSS retirado significam fonte indisponível,
+  não ausência de livros. Não se envia um lote parcial; o módulo Following
+  permanece independente.
+- Letterboxd Watchlist: 403 na página de atividades significa fonte degradada.
+  O RSS comum do Letterboxd mantém o comportamento anterior.
+- O retorno do Telegram precisa conter `ok: true` antes de se considerar o
+  envio bem-sucedido. Os módulos legados ainda precisam de auditoria do
+  estado antes/depois do envio.
+
 ### Mudanças de HTML
 
 Quando um seletor deixar de funcionar:

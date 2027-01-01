@@ -14,6 +14,7 @@ from core.cache import cache_diff
 from core.console import header, info, success, warning
 from core.downloader import download_text
 from core.telegram import send
+from core.source_health import SourceDegraded
 
 from parsers.goodreads import parse_rss_items
 from templates.goodreads import make_card
@@ -48,8 +49,8 @@ def _download_activities(shelf, tipo):
         xml = download_text(_rss_url(shelf))
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code in {404, 410}:
-            raise RuntimeError(
-                "O Goodreads retirou este feed RSS publico. "
+            raise SourceDegraded(
+                "Feed de livros do Goodreads indisponivel (RSS retirado). "
                 "O modulo precisa de uma nova fonte de dados."
             ) from exc
         raise
@@ -91,12 +92,15 @@ def run():
             "Modo resgate ativado: enviando itens recentes mesmo se o cache ja conhece."
         )
 
+    snapshots = []
     for shelf, tipo in SHELVES:
         info(f"Baixando feed: {shelf}")
-
         activities = _download_activities(shelf, tipo)
         info(f"{len(activities)} item(ns) encontrado(s) em {shelf}.")
+        snapshots.append((shelf, tipo, activities))
 
+    # Um feed retirado nao deve entregar um lote parcial nem alterar IDs.
+    for shelf, tipo, activities in snapshots:
         if not activities:
             warning(f"Nenhuma atividade em {shelf}.")
             continue
