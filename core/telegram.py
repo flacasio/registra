@@ -23,6 +23,14 @@ def _validar_config():
         raise RuntimeError("CHAT_ID nao configurado.")
 
 
+def _confirmed_response(resposta):
+    resposta.raise_for_status()
+    result = resposta.json()
+    if not isinstance(result, dict) or result.get("ok") is not True:
+        raise RuntimeError("Telegram nao confirmou o envio.")
+    return result
+
+
 def _send_text(card: Card):
     resposta = requests.post(
         f"{_api_url()}/sendMessage",
@@ -34,8 +42,7 @@ def _send_text(card: Card):
         timeout=30,
     )
 
-    resposta.raise_for_status()
-    return resposta.json()
+    return _confirmed_response(resposta)
 
 
 def send(card: Card):
@@ -71,9 +78,7 @@ def send(card: Card):
         timeout=30,
     )
 
-    resposta.raise_for_status()
-
-    return resposta.json()
+    return _confirmed_response(resposta)
 
 
 if __name__ == "__main__":

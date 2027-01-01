@@ -2,11 +2,14 @@
 Monitor da watchlist do Letterboxd.
 """
 
+import requests
+
 from config import LETTERBOXD_USER
 
 from core.console import header, info, warning
 from core.downloader import download_html
 from core.list_notifier import notify_new_items
+from core.source_health import SourceDegraded
 
 from parsers.letterboxd_watchlist import parse
 from templates.letterboxd import make_card
@@ -28,7 +31,14 @@ def run():
 
     info("Baixando atividade...")
 
-    soup = download_html(_url())
+    try:
+        soup = download_html(_url())
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 403:
+            raise SourceDegraded(
+                "Letterboxd Watchlist recusou a consulta (HTTP 403)."
+            ) from exc
+        raise
 
     info("Interpretando watchlist...")
 

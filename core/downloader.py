@@ -15,6 +15,7 @@ import time
 
 import requests
 from bs4 import BeautifulSoup
+from core.source_health import retry_after_seconds
 
 
 DEFAULT_HEADERS = {
@@ -50,16 +51,21 @@ def _request(method, url, headers=None, retries=DEFAULT_RETRIES, **kwargs):
                 resposta.status_code in RETRY_STATUS_CODES
                 and attempt < retries
             ):
-                retry_after = resposta.headers.get("Retry-After", "").strip()
-                try:
-                    espera = float(retry_after)
-                except ValueError:
-                    espera = attempt * 5
-                time.sleep(min(60, espera) + random.uniform(0.5, 2.0))
-                continue
+                espera = retry_after_seconds(
+                    resposta.headers.get("Retry-After"), attempt * 5
+                )
+                if 0 <= espera <= 60:
+                    time.sleep(espera + random.uniform(0.5, 2.0))
+                    continue
+                # Nao encurtar um Retry-After longo.
+                resposta.raise_for_status()
 
             resposta.raise_for_status()
             return resposta
+
+        except requests.HTTPError:
+            # Erro HTTP terminal nao e erro de transporte.
+            raise
 
         except requests.RequestException as exc:
             last_error = exc
